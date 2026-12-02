@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.tareqsoft.market.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -150,7 +151,10 @@ class Updater(private val context: Context) {
     }
 
     suspend fun download(release: ReleaseInfo) {
-        _state.value = UpdateState.Downloading(release, 0f)
+        val previous = _state.value
+        if (previous is UpdateState.Downloading ||
+            !_state.compareAndSet(previous, UpdateState.Downloading(release, 0f))
+        ) return
         try {
             val file = withContext(Dispatchers.IO) {
                 val dir = File(context.cacheDir, "updates").apply { mkdirs() }
@@ -195,6 +199,9 @@ class Updater(private val context: Context) {
                 out
             }
             _state.value = UpdateState.ReadyToInstall(release, file)
+        } catch (e: CancellationException) {
+            _state.value = UpdateState.Available(release)
+            throw e
         } catch (e: Exception) {
             _state.value = UpdateState.Failed("فشل تنزيل التحديث: ${e.message ?: ""}", release)
         }
