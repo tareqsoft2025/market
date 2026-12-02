@@ -1,8 +1,8 @@
 {
-  "version": "1.1.4",
-  "versionCode": 10104,
-  "mandatory": false,
+  "version": "1.1.5",
+  "versionCode": 10105,
+  "mandatory": true,
   "apkUrl": "https://raw.githubusercontent.com/tareqsoft2025/market/main/dist/market.apk",
   "size": 7906065,
-  "notes": "بيع أكثر من زبون في نفس الوقت: لكل زبون فاتورة في تبويب، والتنقل بينها بلمسة • تكبير رمز الدفع لملء الشاشة"
+  "notes": "تصميم جديد للوحة الرئيسية والواجهة المشتركة"
 }
