@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,9 +68,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -245,6 +251,8 @@ fun PosScreen(onBack: () -> Unit, onOpenSale: (String) -> Unit) {
     val snackbar = remember { SnackbarHostState() }
 
     var checkout by remember { mutableStateOf(false) }
+    var savingSale by remember { mutableStateOf(false) }
+    val checkoutSnackbar = remember { SnackbarHostState() }
     var editLine by remember { mutableStateOf<CartLine?>(null) }
     var done by remember { mutableStateOf<Pair<Sale, Long>?>(null) } // sale + change due
 
@@ -468,8 +476,12 @@ fun PosScreen(onBack: () -> Unit, onOpenSale: (String) -> Unit) {
     if (checkout) {
         CheckoutDialog(
             total = vm.total,
+            saving = savingSale,
+            snackbar = checkoutSnackbar,
             onDismiss = { checkout = false },
             onConfirm = { method, customer, transfer, received ->
+                if (savingSale) return@CheckoutDialog
+                savingSale = true
                 scope.launch {
                     try {
                         val sale = repo.createSale(
@@ -485,7 +497,9 @@ fun PosScreen(onBack: () -> Unit, onOpenSale: (String) -> Unit) {
                         done = sale to change
                         vm.clear()
                     } catch (e: Exception) {
-                        snackbar.showSnackbar(e.message ?: "خطأ")
+                        checkoutSnackbar.showSnackbar(e.message ?: "تعذّر حفظ الفاتورة")
+                    } finally {
+                        savingSale = false
                     }
                 }
             },
@@ -781,63 +795,157 @@ private fun QuantityDialog(
 @Composable
 private fun CheckoutDialog(
     total: Long,
+    saving: Boolean,
+    snackbar: SnackbarHostState,
     onDismiss: () -> Unit,
     onConfirm: (method: String, customer: Customer?, transfer: TransferInfo?, received: Long?) -> Unit,
 ) {
-    var method by remember { mutableStateOf(PaymentMethod.CASH) }
-    var received by remember { mutableStateOf("") }
+    var method by rememberSaveable { mutableStateOf(PaymentMethod.CASH) }
+    var received by rememberSaveable { mutableStateOf("") }
     val transfer = remember { TransferFormState() }
     var customer by remember { mutableStateOf<Customer?>(null) }
     var pickCustomer by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("الدفع - ${money(total)}") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChipSelector(
-                    options = listOf(PaymentMethod.CASH, PaymentMethod.BANK, PaymentMethod.CREDIT),
-                    selected = method,
-                    label = { PaymentMethod.label(it) },
-                    onSelect = { method = it },
-                )
-                when (method) {
-                    PaymentMethod.CASH -> {
-                        NumberField(received, { received = it }, "المبلغ المستلم (اختياري)")
-                        val r = Money.parse(received)
-                        if (r != null) {
-                            val change = r - total
-                            LabelValue(if (change >= 0) "الباقي" else "ناقص", money(kotlin.math.abs(change)), if (change < 0) Danger else Warning, true)
+        properties = DialogProperties(dismissOnBackPress = !saving, usePlatformDefaultWidth = false),
+    ) {
+        ScreenScaffold(
+            title = "الدفع",
+            onBack = onDismiss.takeUnless { saving },
+            snackbar = snackbar,
+            bottomBar = {
+                ReceiptPanel {
+                    LabelValue("إجمالي الفاتورة", money(total), bold = true)
+                    PrimaryActionButton(
+                        text = if (saving) "جارٍ حفظ الفاتورة…" else "تأكيد البيع",
+                        enabled = !saving && (method != PaymentMethod.CREDIT || customer != null),
+                        modifier = Modifier.padding(top = 8.dp),
+                        onClick = {
+                            onConfirm(
+                                method,
+                                customer,
+                                if (method == PaymentMethod.BANK) transfer.toInfo() else null,
+                                Money.parse(received),
+                            )
+                        },
+                    )
+                }
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("المبلغ المطلوب", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                money(total),
+                                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
                     }
-                    PaymentMethod.BANK -> TransferFields(transfer, amount = total)
-                }
-                if (method == PaymentMethod.CREDIT || customer != null) {
-                    OutlinedButton(onClick = { pickCustomer = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(customer?.let { "العميل: ${it.name}" } ?: "اختر العميل *")
+                    Column(
+                        Modifier.selectableGroup(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("طريقة الدفع", style = MaterialTheme.typography.titleMedium)
+                        val methods = listOf(
+                            PaymentMethod.CASH to "استلام المبلغ نقدًا",
+                            PaymentMethod.BANK to "بنك أو محفظة جوال",
+                            PaymentMethod.CREDIT to "إضافة المبلغ إلى حساب العميل",
+                        )
+                        for ((option, description) in methods) {
+                            val selected = method == option
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                    else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                ),
+                            ) {
+                                Row(
+                                    Modifier.selectable(
+                                        selected = selected,
+                                        enabled = !saving,
+                                        role = Role.RadioButton,
+                                        onClick = { method = option },
+                                    ).padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    RadioButton(selected = selected, onClick = null)
+                                    Column {
+                                        Text(PaymentMethod.label(option), style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
-                } else {
-                    TextButton(onClick = { pickCustomer = true }) { Text("ربط الفاتورة بعميل (اختياري)") }
-                }
-                if (customer != null) {
-                    TextButton(onClick = { customer = null }) {
-                        Icon(Icons.Filled.Close, null); Text("إزالة العميل")
+                    when (method) {
+                        PaymentMethod.CASH -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumberField(received, { received = it }, "المبلغ المستلم (اختياري)", Modifier.fillMaxWidth())
+                            OutlinedButton(
+                                onClick = { received = Money.toInput(total) },
+                                enabled = !saving,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("استلمت المبلغ بالضبط") }
+                            Money.parse(received)?.let { actual ->
+                                val change = actual - total
+                                LabelValue(
+                                    if (change >= 0) "الباقي للعميل" else "المبلغ الناقص",
+                                    money(kotlin.math.abs(change)),
+                                    if (change < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                    bold = true,
+                                )
+                            }
+                        }
+                        PaymentMethod.BANK -> TransferFields(transfer, amount = total)
+                    }
+                    OutlinedButton(
+                        onClick = { pickCustomer = true },
+                        enabled = !saving,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Text(customer?.let { "العميل: ${it.name}" }
+                            ?: if (method == PaymentMethod.CREDIT) "اختر العميل" else "ربط الفاتورة بعميل (اختياري)")
+                    }
+                    if (customer != null) {
+                        TextButton(
+                            onClick = { customer = null },
+                            enabled = !saving,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Icon(Icons.Filled.Close, contentDescription = null)
+                            Text("إزالة العميل")
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                onConfirm(method, customer, if (method == PaymentMethod.BANK) transfer.toInfo() else null, Money.parse(received))
-            }) { Text("تأكيد البيع") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("رجوع") } },
-    )
-
-    if (pickCustomer) {
-        CustomerPickerDialog(
-            onDismiss = { pickCustomer = false },
-            onPick = { customer = it; pickCustomer = false },
-        )
+        }
+        if (pickCustomer) {
+            CustomerPickerDialog(
+                onDismiss = { pickCustomer = false },
+                onPick = { customer = it; pickCustomer = false },
+            )
+        }
     }
 }

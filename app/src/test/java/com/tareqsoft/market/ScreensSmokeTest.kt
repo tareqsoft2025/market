@@ -1,5 +1,6 @@
 package com.tareqsoft.market
 
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -127,6 +128,28 @@ class ScreensSmokeTest {
         rule.onNodeWithText("إغلاق").assertExists().performClick()
         // The full-screen window is removed a moment after closing.
         rule.waitUntil(3_000) { rule.onAllNodesWithText("إغلاق").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun checkoutShowsFieldsForTheSelectedPaymentMethod() {
+        val repo = (rule.activity.application as MarketApp).container.repo
+        kotlinx.coroutines.runBlocking {
+            repo.addProduct(com.tareqsoft.market.data.Product(name = "عصير", salePrice = 1250, quantity = 4.0))
+        }
+        rule.onNodeWithText("نقطة البيع").performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("عصير").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("عصير").performClick()
+        rule.onNodeWithText("إتمام البيع (1 صنف)").performClick()
+
+        rule.onNodeWithText("المبلغ المطلوب").assertExists()
+        rule.onNodeWithText("استلمت المبلغ بالضبط").performScrollTo().performClick()
+        rule.onNodeWithText("الباقي للعميل").assertExists()
+
+        rule.onNodeWithText("تحويل بنكي").performScrollTo().performClick()
+        rule.onNodeWithText("رقم العملية / المرجع").assertExists()
+        rule.onNodeWithText("آجل (دين)").performScrollTo().performClick()
+        rule.onNodeWithText("اختر العميل").assertExists()
+        rule.onNodeWithText("تأكيد البيع").assertIsNotEnabled()
     }
 
     /** Two customers served at the same time, each with their own bill. */
