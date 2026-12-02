@@ -49,7 +49,7 @@ class Updater(private val context: Context) {
     val currentVersion: String = BuildConfig.VERSION_NAME
 
     suspend fun check(silent: Boolean = false) {
-        if (_state.value is UpdateState.Downloading) return
+        if (_state.value is UpdateState.Downloading || _state.value is UpdateState.Checking) return
         if (BuildConfig.DEBUG) {
             // The test build is a separate app; it must not install the real release.
             _state.value = if (silent) UpdateState.Idle else UpdateState.Failed("التحديثات معطلة في نسخة الاختبار")
