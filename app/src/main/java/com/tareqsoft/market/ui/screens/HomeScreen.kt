@@ -46,10 +46,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tareqsoft.market.Routes
@@ -107,11 +111,37 @@ fun HomeScreen(navigate: (String) -> Unit) {
             ) {
                 Column(
                     Modifier.fillMaxWidth()
-                        .background(Brush.horizontalGradient(listOf(DarkInk, DarkGreen)))
-                        .padding(18.dp),
+                        .background(Brush.linearGradient(listOf(DarkInk, DarkGreen)))
+                        .drawBehind {
+                            val end = if (layoutDirection == LayoutDirection.Rtl) 0f else size.width
+                            val center = Offset(end, 0f)
+                            for (radius in listOf(44.dp, 72.dp, 100.dp)) {
+                                drawCircle(
+                                    color = Color(0xFFBAE7D4).copy(alpha = 0.16f),
+                                    radius = radius.toPx(),
+                                    center = center,
+                                    style = Stroke(1.dp.toPx()),
+                                )
+                            }
+                        }
+                        .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("ملخص اليوم", style = MaterialTheme.typography.labelLarge, color = Color(0xFFB9DBD1))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("ملخص اليوم", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Color(0xFFB9DBD1))
+                        Surface(color = Color.White.copy(alpha = 0.13f), shape = CircleShape) {
+                            Text(
+                                "$salesCount فاتورة",
+                                Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                            )
+                        }
+                    }
                     Text("صافي المبيعات", style = MaterialTheme.typography.bodyMedium)
                     Text(
                         money(salesTotal - returnsTotal),
@@ -123,7 +153,6 @@ fun HomeScreen(navigate: (String) -> Unit) {
                         SalesFigure("المبيعات", money(salesTotal), Modifier.weight(1f))
                         SalesFigure("المردودات", money(returnsTotal), Modifier.weight(1f))
                     }
-                    Text("$salesCount فاتورة", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB9DBD1))
                 }
             }
 
