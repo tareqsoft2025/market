@@ -21,22 +21,12 @@ import com.tareqsoft.market.AppContainer
 
 val LocalContainer = staticCompositionLocalOf<AppContainer> { error("No AppContainer") }
 
-/*
- * Palette taken from the qamariya (القمرية), the stained-glass arch windows of
- * Sana'a houses: deep indigo glass, emerald, ruby and saffron, set in white
- * gypsum on stone. Each colour has one job:
- *   Indigo  - the app itself (bars, main actions)
- *   Emerald - money received, collected, in stock
- *   Ruby    - debts, returns, deleting
- *   Saffron - things that need attention (pending, low stock)
- */
-val Indigo = Color(0xFF24305E)
-val IndigoDeep = Color(0xFF18203F)
+private val ForestGreen = Color(0xFF18443D)
+val DarkInk = Color(0xFF0E2926)
 val Emerald = Color(0xFF1F7A5A)
 val Ruby = Color(0xFFB4374A)
 val Saffron = Color(0xFFE3A13A)
-val Stone = Color(0xFFF2F1EE)
-val Gypsum = Color(0xFFFFFFFF)
+private val MarketBackground = Color(0xFFF3F6F3)
 
 // Names used across the screens.
 val Green = Emerald
@@ -46,24 +36,26 @@ val Warning = Color(0xFFB26A12)   // saffron darkened so text stays readable on 
 val Info = Color(0xFF2F5C9E)
 
 private val colors = lightColorScheme(
-    primary = Indigo,
+    primary = ForestGreen,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDDE2F3),
-    onPrimaryContainer = IndigoDeep,
+    primaryContainer = Color(0xFFD7EEE4),
+    onPrimaryContainer = DarkInk,
     secondary = Emerald,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD5EDE3),
+    secondaryContainer = Color(0xFFDDEEE5),
     onSecondaryContainer = DarkGreen,
     tertiary = Saffron,
-    onTertiary = IndigoDeep,
+    onTertiary = DarkInk,
     tertiaryContainer = Color(0xFFFBEBCF),
     error = Ruby,
-    background = Stone,
-    surface = Gypsum,
-    surfaceVariant = Color(0xFFE9E8F0),
-    onSurfaceVariant = Color(0xFF4A4E63),
-    outline = Color(0xFFB9BBC8),
-    outlineVariant = Color(0xFFDCDCE4),
+    background = MarketBackground,
+    surface = Color.White,
+    surfaceVariant = Color(0xFFE6EDE8),
+    onBackground = DarkInk,
+    onSurface = DarkInk,
+    onSurfaceVariant = Color(0xFF435650),
+    outline = Color(0xFF71847C),
+    outlineVariant = Color(0xFFD7E2DB),
 )
 
 /** IBM Plex Sans Arabic: designed for screens, clear Arabic and Latin digits side by side. */
@@ -76,7 +68,7 @@ val PlexArabic = FontFamily(
 
 /** Receipt paper and ink, used by the checkout panel. */
 val ReceiptPaper = Color(0xFFFFFDF8)
-val ReceiptInk = IndigoDeep
+val ReceiptInk = DarkInk
 
 /** Same type scale as Material, with the Plex face on every style. */
 private val typography = Typography().run {
@@ -95,8 +87,8 @@ private val typography = Typography().run {
 
 private val shapes = Shapes(
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
 )
 
 /** App theme. Layout is always right-to-left (Arabic) regardless of device language. */
