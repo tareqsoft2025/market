@@ -12,7 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextAlign
 import com.tareqsoft.market.ui.AppIcons
-import com.tareqsoft.market.ui.IndigoDeep
+import com.tareqsoft.market.ui.DarkInk
 import com.tareqsoft.market.ui.Saffron
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -556,7 +556,7 @@ private fun CustomerTabs(vm: PosViewModel) {
             onClick = { vm.newTab() },
             shape = RoundedCornerShape(14.dp),
             color = Saffron.copy(alpha = 0.22f),
-            contentColor = IndigoDeep,
+            contentColor = DarkInk,
             modifier = Modifier.heightIn(min = 52.dp),
         ) {
             Column(
@@ -676,7 +676,7 @@ private fun ProductTile(p: Product, inCart: Double?, onClick: () -> Unit) {
                 Modifier.align(Alignment.TopEnd).padding(4.dp).size(24.dp).background(Saffron, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(Qty.format(inCart).take(4), style = MaterialTheme.typography.labelSmall, color = IndigoDeep, fontWeight = FontWeight.Bold)
+                Text(Qty.format(inCart).take(4), style = MaterialTheme.typography.labelSmall, color = DarkInk, fontWeight = FontWeight.Bold)
             }
         }
     }

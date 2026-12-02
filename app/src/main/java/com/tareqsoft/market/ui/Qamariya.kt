@@ -120,7 +120,7 @@ private fun DrawScope.drawQamariya(center: Offset, r: Float) {
 @Composable
 fun QamariyaBand(modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxWidth().height(6.dp)) {
-        drawRect(IndigoDeep)
+        drawRect(DarkInk)
         val step = size.height * 2.2f
         var x = 0f
         var i = 0
