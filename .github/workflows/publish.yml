@@ -1,0 +1,92 @@
+name: Publish to phones
+
+# Every installed app reads dist/update.json on main and updates itself.
+# This workflow keeps dist/ in step with release.json:
+#
+#   1. A change (by you or Codex) raises "version" in release.json.
+#   2. The pull request is merged into main.
+#   3. This job runs the tests, builds the APK, signs it with the release
+#      key from GitHub Secrets, and commits dist/market.apk + dist/update.json.
+#   4. Phones see the new version the next time the app opens.
+#
+# Nothing is published unless release.json's version is higher than the one
+# already in dist/update.json.
+on:
+  push:
+    branches: [main]
+    paths: [release.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read release.json
+        id: rel
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          rel = json.load(open("release.json"))
+          cur = json.load(open("dist/update.json"))
+          def parts(v): return [int(x) for x in v.split(".")]
+          v = rel["version"].lstrip("v")
+          print(f"version={v}")
+          print(f"mandatory={'true' if rel.get('mandatory') else 'false'}")
+          print(f"publish={'true' if parts(v) > parts(cur['version']) else 'false'}")
+          EOF
+          python3 -c 'import json; print(json.load(open("release.json")).get("notes", ""))' > "$RUNNER_TEMP/notes.txt"
+
+      - name: Nothing new to publish
+        if: steps.rel.outputs.publish != 'true'
+        run: echo "release.json version is not higher than dist/update.json; nothing to do."
+
+      - uses: actions/setup-java@v4
+        if: steps.rel.outputs.publish == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.rel.outputs.publish == 'true'
+
+      - name: Decode signing key
+        if: steps.rel.outputs.publish == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MARKET_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret MARKET_KEYSTORE_BASE64 is missing (README: Signing key)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/market.jks"
+
+      - name: Test, build and sign
+        if: steps.rel.outputs.publish == 'true'
+        env:
+          MARKET_KEYSTORE_FILE: ${{ runner.temp }}/market.jks
+          MARKET_KEYSTORE_PASSWORD: ${{ secrets.MARKET_KEYSTORE_PASSWORD }}
+          MARKET_KEY_ALIAS: ${{ secrets.MARKET_KEY_ALIAS }}
+          MARKET_KEY_PASSWORD: ${{ secrets.MARKET_KEY_PASSWORD }}
+        run: |
+          MANDATORY=""
+          [ "${{ steps.rel.outputs.mandatory }}" = "true" ] && MANDATORY="--mandatory"
+          scripts/publish.sh "${{ steps.rel.outputs.version }}" "$(cat "$RUNNER_TEMP/notes.txt")" $MANDATORY
+
+      - name: Commit dist/ to main
+        if: steps.rel.outputs.publish == 'true'
+        run: |
+          git config user.name "market-publisher"
+          git config user.email "market-publisher@users.noreply.github.com"
+          git add dist/market.apk dist/update.json
+          git commit -m "Publish v${{ steps.rel.outputs.version }} to phones"
+          git push origin HEAD:main
+          git tag "v${{ steps.rel.outputs.version }}" && git push origin "v${{ steps.rel.outputs.version }}" || true

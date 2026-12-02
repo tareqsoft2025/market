@@ -1,8 +1,8 @@
 {
-  "version": "1.1.7",
-  "versionCode": 10107,
-  "mandatory": true,
+  "version": "1.1.8",
+  "versionCode": 10108,
+  "mandatory": false,
   "apkUrl": "https://raw.githubusercontent.com/tareqsoft2025/market/main/dist/market.apk",
   "size": 7922449,
-  "notes": "تحسين اللوحة الرئيسية ونقطة البيع، واختصار دائم للتحديث"
+  "notes": "شاشة دفع جديدة أوضح عند إتمام البيع، مع منع حفظ الفاتورة مرتين"
 }

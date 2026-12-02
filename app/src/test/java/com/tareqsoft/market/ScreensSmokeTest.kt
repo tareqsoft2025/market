@@ -89,7 +89,9 @@ class ScreensSmokeTest {
         rule.onNodeWithText("نقطة البيع").performScrollTo().performClick()
         val field = rule.onNodeWithText("الباركود أو اسم الصنف")
         repeat(3) { field.performTextInput("111"); field.performImeAction() }
-        Thread.sleep(800); rule.waitForIdle()
+        // Each scan is looked up in the database in the background; wait until all
+        // three have landed (a busy test machine can take longer than a fixed pause).
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("5.00 × 3", substring = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("إتمام البيع (1 صنف)").assertExists()
         rule.onNodeWithText("5.00 × 3", substring = true).assertExists()
     }
