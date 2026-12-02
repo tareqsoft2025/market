@@ -27,14 +27,17 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +63,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -89,155 +94,203 @@ fun HomeScreen(navigate: (String) -> Unit) {
     val pendingBank by remember { repo.payments.observePendingBankCount() }.collectAsStateWithLifecycle(0)
     val lowStock by remember { repo.products.observeLowStockCount() }.collectAsStateWithLifecycle(0)
     val pos = rememberPos()
+    val updater = c.updater
+    val updateState by updater.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var showUpdates by rememberSaveable { mutableStateOf(false) }
+    val mandatory = when (val state = updateState) {
+        is UpdateState.Available -> state.release.mandatory
+        is UpdateState.Downloading -> state.release.mandatory
+        is UpdateState.ReadyToInstall -> state.release.mandatory
+        is UpdateState.Failed -> state.release?.mandatory == true
+        else -> false
+    }
 
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            Modifier.widthIn(max = 640.dp).fillMaxSize()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconTile(AppIcons.Departments, Color.White, MaterialTheme.colorScheme.primary)
-                Column(Modifier.weight(1f)) {
-                    Text(settings.storeName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(Dates.date(now), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            Card(
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = DarkInk, contentColor = Color.White),
-            ) {
-                Column(
-                    Modifier.fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(DarkInk, DarkGreen)))
-                        .drawBehind {
-                            val end = if (layoutDirection == LayoutDirection.Rtl) 0f else size.width
-                            val center = Offset(end, 0f)
-                            for (radius in listOf(44.dp, 72.dp, 100.dp)) {
-                                drawCircle(
-                                    color = Color(0xFFBAE7D4).copy(alpha = 0.16f),
-                                    radius = radius.toPx(),
-                                    center = center,
-                                    style = Stroke(1.dp.toPx()),
-                                )
-                            }
-                        }
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (period == Period.TODAY) "ملخص اليوم" else "ملخص المبيعات",
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color(0xFFB9DBD1),
-                        )
-                        SummaryPeriodPicker(period) { period = it }
-                    }
-                    Text("صافي المبيعات", style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        money(salesTotal - returnsTotal),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text("$salesCount فاتورة", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB9DBD1))
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        SalesFigure("المبيعات", money(salesTotal), Modifier.weight(1f))
-                        SalesFigure("المردودات", money(returnsTotal), Modifier.weight(1f))
-                    }
-                }
-            }
-
-            Card(
-                onClick = { navigate(Routes.POS) },
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                shape = MaterialTheme.shapes.large,
-            ) {
+        Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+            Surface(color = MaterialTheme.colorScheme.surface) {
                 Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconTile(Icons.Filled.ShoppingCart, Color.White, Color.White.copy(alpha = 0.16f))
+                    IconTile(AppIcons.Departments, Color.White, MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f)) {
-                        Text("نقطة البيع", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            if (pos.openBills > 0) "فواتير مفتوحة: ${pos.openBills}" else "ابدأ فاتورة جديدة",
+                            settings.storeName,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            Dates.date(now),
                             style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
-                }
-            }
-
-            UpdateBanner()
-
-            if (pendingBank > 0 || lowStock > 0) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (pendingBank > 0) {
-                        AttentionRow("تحويلات للمراجعة: $pendingBank", Warning) { navigate(Routes.COLLECTIONS) }
-                    }
-                    if (lowStock > 0) {
-                        AttentionRow("نواقص المخزن: $lowStock", Danger) { navigate(Routes.PRODUCTS) }
+                    FilledTonalIconButton(onClick = {
+                        showUpdates = true
+                        when (updateState) {
+                            is UpdateState.Checking, is UpdateState.Downloading, is UpdateState.ReadyToInstall -> Unit
+                            else -> scope.launch { updater.check() }
+                        }
+                    }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "البحث عن تحديث جديد")
                     }
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("إدارة المحل", style = MaterialTheme.typography.titleLarge)
-                val tiles = listOf(
-                    Tile("المخزن والأصناف", Icons.AutoMirrored.Filled.List, Routes.PRODUCTS, DarkGreen),
-                    Tile("الفواتير والمردودات", Icons.Filled.DateRange, Routes.SALES, Info),
-                    Tile("التحصيلات والتحويلات", AppIcons.Wallet, Routes.COLLECTIONS, DarkGreen),
-                    Tile("العملاء والديون", Icons.Filled.Person, Routes.CUSTOMERS, Danger),
-                    Tile("التقارير", Icons.Filled.Star, Routes.REPORTS, Warning),
-                    Tile("أقسام المحل", AppIcons.Departments, Routes.CATEGORIES, Info),
-                )
-                tiles.chunked(2).forEach { tilesInRow ->
-                    Row(
-                        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Card(
+                    shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(containerColor = DarkInk, contentColor = Color.White),
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(Brush.linearGradient(listOf(DarkInk, DarkGreen)))
+                            .drawBehind {
+                                val end = if (layoutDirection == LayoutDirection.Rtl) 0f else size.width
+                                val center = Offset(end, 0f)
+                                for (radius in listOf(44.dp, 72.dp, 100.dp)) {
+                                    drawCircle(
+                                        color = Color(0xFFBAE7D4).copy(alpha = 0.16f),
+                                        radius = radius.toPx(),
+                                        center = center,
+                                        style = Stroke(1.dp.toPx()),
+                                    )
+                                }
+                            }
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        tilesInRow.forEach { tile ->
-                            ModuleCard(tile, Modifier.weight(1f).fillMaxHeight()) { navigate(tile.route) }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (period == Period.TODAY) "ملخص اليوم" else "ملخص المبيعات",
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFFB9DBD1),
+                            )
+                            SummaryPeriodPicker(period) { period = it }
+                        }
+                        Text("صافي المبيعات", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            money(salesTotal - returnsTotal),
+                            style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text("$salesCount فاتورة", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB9DBD1))
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            SalesFigure("المبيعات", money(salesTotal), Modifier.weight(1f))
+                            SalesFigure("المردودات", money(returnsTotal), Modifier.weight(1f))
                         }
                     }
                 }
-                OutlinedCard(
-                    onClick = { navigate(Routes.SETTINGS) },
+
+                Card(
+                    onClick = { navigate(Routes.POS) },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    shape = MaterialTheme.shapes.large,
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(12.dp),
+                        Modifier.fillMaxWidth().padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconTile(Icons.Filled.Settings, DarkGreen, MaterialTheme.colorScheme.primaryContainer)
-                        Text("الإعدادات والنسخ الاحتياطي", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        IconTile(Icons.Filled.ShoppingCart, Color.White, Color.White.copy(alpha = 0.16f))
+                        Column(Modifier.weight(1f)) {
+                            Text("نقطة البيع", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                if (pos.openBills > 0) "فواتير مفتوحة: ${pos.openBills}" else "ابدأ فاتورة جديدة",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                    }
+                }
+
+                if (!showUpdates) UpdateBanner()
+
+                if (pendingBank > 0 || lowStock > 0) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (pendingBank > 0) {
+                            AttentionRow("تحويلات للمراجعة: $pendingBank", Warning) { navigate(Routes.COLLECTIONS) }
+                        }
+                        if (lowStock > 0) {
+                            AttentionRow("نواقص المخزن: $lowStock", Danger) { navigate(Routes.PRODUCTS) }
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("إدارة المحل", style = MaterialTheme.typography.titleLarge)
+                    val tiles = listOf(
+                        Tile("المخزن والأصناف", Icons.AutoMirrored.Filled.List, Routes.PRODUCTS, DarkGreen),
+                        Tile("الفواتير والمردودات", Icons.Filled.DateRange, Routes.SALES, Info),
+                        Tile("التحصيلات والتحويلات", AppIcons.Wallet, Routes.COLLECTIONS, DarkGreen),
+                        Tile("العملاء والديون", Icons.Filled.Person, Routes.CUSTOMERS, Danger),
+                        Tile("التقارير", Icons.Filled.Star, Routes.REPORTS, Warning),
+                        Tile("أقسام المحل", AppIcons.Departments, Routes.CATEGORIES, Info),
+                    )
+                    tiles.chunked(2).forEach { tilesInRow ->
+                        Row(
+                            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            tilesInRow.forEach { tile ->
+                                ModuleCard(tile, Modifier.weight(1f).fillMaxHeight()) { navigate(tile.route) }
+                            }
+                        }
+                    }
+                    OutlinedCard(
+                        onClick = { navigate(Routes.SETTINGS) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconTile(Icons.Filled.Settings, DarkGreen, MaterialTheme.colorScheme.primaryContainer)
+                            Text("الإعدادات والنسخ الاحتياطي", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                        }
                     }
                 }
             }
         }
+    }
+
+    LaunchedEffect(mandatory) {
+        if (mandatory) showUpdates = false
+    }
+    if (showUpdates && !mandatory) {
+        AlertDialog(
+            onDismissRequest = { showUpdates = false },
+            icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+            title = { Text("تحديث التطبيق") },
+            text = { UpdateBanner(showUpToDate = true) },
+            confirmButton = { TextButton(onClick = { showUpdates = false }) { Text("إغلاق") } },
+        )
     }
 }
 

@@ -2,6 +2,7 @@ package com.tareqsoft.market
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -42,6 +43,15 @@ class ScreensSmokeTest {
         openAndBack("أقسام المحل", "ألبان وأجبان")
         openAndBack("التقارير", "الأكثر مبيعاً")
         openAndBack("الإعدادات والنسخ الاحتياطي", "بيانات المحل")
+    }
+
+    @Test
+    fun dashboardUpdateIconOpensUpdateDialog() {
+        rule.onNodeWithContentDescription("البحث عن تحديث جديد").performClick()
+        rule.onNodeWithText("تحديث التطبيق").assertExists()
+        rule.onNodeWithText("التحديثات معطلة في نسخة الاختبار").assertExists()
+        rule.onNodeWithText("إغلاق").performClick()
+        rule.onNodeWithText("تحديث التطبيق").assertDoesNotExist()
     }
 
     @Test
