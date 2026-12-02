@@ -379,13 +379,23 @@ fun PosScreen(onBack: () -> Unit, onOpenSale: (String) -> Unit) {
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("السلة", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "السلة",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 if (vm.cart.isNotEmpty()) {
-                    Text(
-                        "  ${vm.cart.size} صنف",
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = CircleShape,
+                    ) {
+                        Text(
+                            "${vm.cart.size} صنف",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                     TextButton(onClick = { vm.clear() }) {
                         Icon(Icons.Filled.Delete, null, Modifier.size(18.dp), tint = Danger)
                         Text(if (vm.tabs.size > 1) " إلغاء الفاتورة" else " تفريغ", color = Danger)
@@ -405,8 +415,12 @@ fun PosScreen(onBack: () -> Unit, onOpenSale: (String) -> Unit) {
                     Text("السلة فارغة", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
                     Text(
                         "امسح الباركود، أو اضغط على صنف من القائمة بالأعلى",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    TextButton(onClick = scan, modifier = Modifier.padding(top = 6.dp)) {
+                        Text("فتح ماسح الباركود")
+                    }
                 }
             } else {
                 LazyColumn(

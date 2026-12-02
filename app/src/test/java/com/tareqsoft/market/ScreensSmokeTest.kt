@@ -45,6 +45,17 @@ class ScreensSmokeTest {
     }
 
     @Test
+    fun dashboardSummaryCanSwitchPeriod() {
+        rule.onNodeWithText("اليوم").performClick()
+        rule.onNodeWithText("أمس").performClick()
+        rule.onNodeWithText("ملخص المبيعات").assertExists()
+        rule.onNodeWithText("أمس").assertExists()
+        rule.onNodeWithText("أمس").performClick()
+        rule.onNodeWithText("اليوم").performClick()
+        rule.onNodeWithText("ملخص اليوم").assertExists()
+    }
+
+    @Test
     fun addProduct() {
         rule.onNodeWithText("المخزن والأصناف").performScrollTo().performClick()
         rule.onNodeWithText("صنف جديد", useUnmergedTree = true).performClick()

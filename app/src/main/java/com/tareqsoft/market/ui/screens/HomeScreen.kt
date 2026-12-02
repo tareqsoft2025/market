@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -31,6 +32,8 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -42,8 +45,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -75,11 +81,11 @@ fun HomeScreen(navigate: (String) -> Unit) {
     val repo = c.repo
     val settings by c.settings.state.collectAsState()
     val now = remember { System.currentTimeMillis() }
-    val from = remember(now) { Dates.startOfDay(now) }
-    val to = remember(now) { Dates.endOfDay(now) }
-    val salesTotal by remember { repo.sales.observeSalesTotal(from, to) }.collectAsStateWithLifecycle(0L)
-    val salesCount by remember { repo.sales.observeSalesCount(from, to) }.collectAsStateWithLifecycle(0)
-    val returnsTotal by remember { repo.sales.observeReturnsTotal(from, to) }.collectAsStateWithLifecycle(0L)
+    var period by rememberSaveable { mutableStateOf(Period.TODAY) }
+    val (from, to) = remember(period, now) { period.range(now) }
+    val salesTotal by remember(from, to) { repo.sales.observeSalesTotal(from, to) }.collectAsStateWithLifecycle(0L)
+    val salesCount by remember(from, to) { repo.sales.observeSalesCount(from, to) }.collectAsStateWithLifecycle(0)
+    val returnsTotal by remember(from, to) { repo.sales.observeReturnsTotal(from, to) }.collectAsStateWithLifecycle(0L)
     val pendingBank by remember { repo.payments.observePendingBankCount() }.collectAsStateWithLifecycle(0)
     val lowStock by remember { repo.products.observeLowStockCount() }.collectAsStateWithLifecycle(0)
     val pos = rememberPos()
@@ -101,7 +107,7 @@ fun HomeScreen(navigate: (String) -> Unit) {
                 IconTile(AppIcons.Departments, Color.White, MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
                     Text(settings.storeName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(Dates.date(from), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Dates.date(now), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -132,15 +138,13 @@ fun HomeScreen(navigate: (String) -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("ملخص اليوم", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Color(0xFFB9DBD1))
-                        Surface(color = Color.White.copy(alpha = 0.13f), shape = CircleShape) {
-                            Text(
-                                "$salesCount فاتورة",
-                                Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White,
-                            )
-                        }
+                        Text(
+                            if (period == Period.TODAY) "ملخص اليوم" else "ملخص المبيعات",
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color(0xFFB9DBD1),
+                        )
+                        SummaryPeriodPicker(period) { period = it }
                     }
                     Text("صافي المبيعات", style = MaterialTheme.typography.bodyMedium)
                     Text(
@@ -148,6 +152,7 @@ fun HomeScreen(navigate: (String) -> Unit) {
                         style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold,
                     )
+                    Text("$salesCount فاتورة", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB9DBD1))
                     HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         SalesFigure("المبيعات", money(salesTotal), Modifier.weight(1f))
@@ -160,17 +165,17 @@ fun HomeScreen(navigate: (String) -> Unit) {
                 onClick = { navigate(Routes.POS) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
                 shape = MaterialTheme.shapes.large,
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(14.dp),
+                    Modifier.fillMaxWidth().padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconTile(Icons.Filled.ShoppingCart, Color.White, MaterialTheme.colorScheme.primary)
+                    IconTile(Icons.Filled.ShoppingCart, Color.White, Color.White.copy(alpha = 0.16f))
                     Column(Modifier.weight(1f)) {
                         Text("نقطة البيع", style = MaterialTheme.typography.titleLarge)
                         Text(
@@ -237,6 +242,38 @@ fun HomeScreen(navigate: (String) -> Unit) {
 }
 
 @Composable
+private fun SummaryPeriodPicker(selected: Period, onSelect: (Period) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Surface(
+            onClick = { expanded = true },
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.14f),
+            contentColor = Color.White,
+        ) {
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(selected.label, style = MaterialTheme.typography.labelLarge)
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = "تغيير فترة الملخص")
+            }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (period in listOf(Period.TODAY, Period.YESTERDAY, Period.WEEK, Period.MONTH)) {
+                DropdownMenuItem(
+                    text = { Text(period.label) },
+                    onClick = {
+                        expanded = false
+                        onSelect(period)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SalesFigure(label: String, value: String, modifier: Modifier) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = Color(0xFFB9DBD1))
@@ -276,7 +313,16 @@ private fun ModuleCard(tile: Tile, modifier: Modifier, onClick: () -> Unit) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconTile(tile.icon, tile.color, tile.color.copy(alpha = 0.10f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconTile(tile.icon, tile.color, tile.color.copy(alpha = 0.10f))
+                Box(Modifier.weight(1f))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(tile.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
     }
