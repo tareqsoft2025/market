@@ -1,7 +1,7 @@
 {
   "version": "1.1.5",
   "versionCode": 10105,
-  "mandatory": false,
+  "mandatory": true,
   "apkUrl": "https://raw.githubusercontent.com/tareqsoft2025/market/main/dist/market.apk",
   "size": 7906065,
   "notes": "تصميم جديد للوحة الرئيسية والواجهة المشتركة"
